@@ -83,7 +83,7 @@ def run(
         _install_single_module(mod, root, settings_path)
 
     if plan.services_to_configure:
-        _configure_services(plan.services_to_configure)
+        _configure_services(plan.services_to_configure, root)
 
     if plan.env_keys:
         _ensure_env_keys(plan.env_keys, root)
@@ -137,13 +137,19 @@ def _install_single_module(
         typer.echo(f"  • '{folder_name}' ajouté à INSTALLED_APPS.")
 
 
-def _configure_services(services: list[str]) -> None:
-    """Délègue la configuration de chaque service à `configure.run`."""
+def _configure_services(services: list[str], project_root: Path) -> None:
+    """Délègue la configuration de chaque service à `configure.run`.
+
+    Transmet explicitement ``project_root`` : sans lui, ``configure.run``
+    retomberait sur ``find_manage_py()`` depuis le répertoire courant, ce qui
+    échoue dès que ``forge install`` est invoqué hors du dossier du projet
+    (ex. via un blueprint exécuté depuis le dossier parent).
+    """
     from forge.commands.configure import run as configure_run
 
     for service in services:
         typer.echo(f"\n→ Configuration de '{service}'...")
-        configure_run(service=service, options=ConfigureOptions())
+        configure_run(service=service, options=ConfigureOptions(), project_root=project_root)
 
 
 def _ensure_env_keys(keys: list[str], project_root: Path) -> None:
