@@ -82,6 +82,9 @@ def run(
     for mod in plan.order:
         _install_single_module(mod, root, settings_path)
 
+    if plan.settings_to_apply:
+        _apply_settings(plan.settings_to_apply, settings_path)
+
     if plan.services_to_configure:
         _configure_services(plan.services_to_configure, root)
 
@@ -135,6 +138,20 @@ def _install_single_module(
     modified = add_to_installed_apps(settings_path, folder_name)
     if modified:
         typer.echo(f"  • '{folder_name}' ajouté à INSTALLED_APPS.")
+
+
+def _apply_settings(settings_to_apply: dict, settings_path: Path) -> None:
+    """Injecte les settings déclarés par les manifestes dans `settings.py`.
+
+    Idempotent : ``add_simple_setting`` n'écrit pas une clé déjà présente.
+    Sert notamment à positionner ``AUTH_USER_MODEL`` quand un module fournit
+    un modèle utilisateur personnalisé (forge-auth).
+    """
+    from forge.core.config_manager import add_simple_setting
+
+    for key, value in settings_to_apply.items():
+        if add_simple_setting(settings_path, key, value):
+            typer.echo(f"  • {key} = {value!r} ajouté à settings.py.")
 
 
 def _configure_services(services: list[str], project_root: Path) -> None:
